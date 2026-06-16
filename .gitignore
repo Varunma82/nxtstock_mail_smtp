@@ -1,0 +1,8 @@
+node_modules/
+.env
+uploads/
+data/
+*.log
+verify-imap.js
+debug-smtp.js
+

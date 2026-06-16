@@ -1,0 +1,9 @@
+{
+  "ignore": [
+    "data/**",
+    "uploads/**",
+    "*.csv",
+    "verify-imap.js",
+    "debug-smtp.js"
+  ]
+}

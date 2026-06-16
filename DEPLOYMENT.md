@@ -1,84 +1,80 @@
-# MailBlast Deployment Guide (GitHub, Render.com & UptimeRobot)
+# MailBlast Deployment Guide (GitHub, Render.com Manual Setup & UptimeRobot)
 
-Follow this step-by-step guide to push your code to GitHub, deploy it for free on Render.com with a linked PostgreSQL database, and keep the server running 24/7 using UptimeRobot.
+Follow this step-by-step guide to push your code to GitHub, manually configure your web service and PostgreSQL database on Render.com, and keep the server running 24/7 using UptimeRobot.
 
 ---
 
 ## Step 1: Commit and Push Code to GitHub
 
-1. **Open your terminal** and navigate to the project directory:
-   ```bash
-   cd /Users/varun/Desktop/LinkedIn-sales-navigator
-   ```
-
-2. **Initialize a Git repository** (if not already initialized):
-   ```bash
-   git init
-   ```
-
-3. **Stage all changes**:
-   ```bash
-   git add .
-   ```
-   *(Note: Your `.env` and `data/` folders are safely ignored in `.gitignore` so your passwords and local test databases won't be exposed).*
-
-4. **Commit your changes**:
-   ```bash
-   git commit -m "feat: implement postgres database engine and render blueprint configuration"
-   ```
-
-5. **Create a new repository on GitHub**:
-   - Go to [github.com](https://github.com/) and click **New Repository**.
-   - Set a name (e.g. `mailblast-smtp`).
-   - Leave it **Private** (recommended) or Public.
-   - Do NOT initialize with a README, gitignore, or license.
-
-6. **Link and push to your GitHub repository**:
-   *(Replace `your-username/your-repo` with your actual repository URL)*
-   ```bash
-   git remote add origin https://github.com/your-username/your-repo.git
-   git branch -M main
-   git push -u origin main
-   ```
+*(Your code has already been successfully pushed to `https://github.com/Varunma82/nxtstock_mail_smtp`! If you make further local changes, commit them with these commands):*
+```bash
+git add .
+git commit -m "update code configuration"
+git push origin main
+```
 
 ---
 
-## Step 2: Deploy to Render.com
+## Step 2: Create a PostgreSQL Database on Render (Manually)
 
-Render supports automatic deployments. Because we added a `render.yaml` blueprint file, Render will automatically set up both the Node server and your PostgreSQL database!
-
-1. Go to [render.com](https://render.com/) and sign up or log in.
-2. Click **Blueprints** in the top navigation bar.
-3. Click **New Blueprint Instance**.
-4. Connect your GitHub account and select your repository (`your-username/your-repo`).
-5. Render will detect the `render.yaml` configuration and list the services to create:
-   - **Service name**: `mailblast` (Web Service)
-   - **Database name**: `mailblast-db` (PostgreSQL Database - Free Plan)
-6. Under **Environment Variables**, Render will prompt you to input the fields marked `sync: false` in `render.yaml`:
-   - `SMTP_HOST`: `smtp.hostinger.com`
-   - `SMTP_PORT`: `465`
-   - `SMTP_USER`: `hr@nxtstock.in`
-   - `SMTP_PASS`: `YourHostingerPassword`
-   - `SMTP_FROM`: `HR <hr@nxtstock.in>`
-7. Click **Deploy**.
-8. Render will provision the free PostgreSQL database and build/run your Node application. Once the status shows **Live**, click on the Web Service link to open your application in the browser!
+1. Log in to your [Render Dashboard](https://dashboard.render.com/).
+2. Click the **New +** button in the top-right corner and select **PostgreSQL**.
+3. Configure the database details:
+   - **Name**: `mailblast-db`
+   - **Database Name**: `mailblast` (or leave empty)
+   - **User**: `mailblast_user` (or leave empty)
+   - **Region**: Choose the region closest to you (e.g., Singapore or Oregon).
+   - **PostgreSQL Version**: `15` or `16`
+4. Scroll down and select the **Free** instance plan.
+5. Click **Create Database**.
+6. Wait for the status to show **Available**.
+7. Copy the **Internal Database URL** (e.g., `postgres://mailblast_user:password@hostname/mailblast`). *We will need this for the Web Service.*
 
 ---
 
-## Step 3: Keep Server Active 24/7 with UptimeRobot
+## Step 3: Create a Web Service on Render (Manually)
 
-Render's free tier Web Services spin down (go to sleep) after 15 minutes of inactivity. When asleep, your background campaign schedules won't run. 
+1. Return to the Render Dashboard.
+2. Click the **New +** button in the top-right corner and select **Web Service**.
+3. Select **Build and deploy from a Git repository**.
+4. Connect your GitHub repository: **`nxtstock_mail_smtp`**.
+5. Configure the Web Service:
+   - **Name**: `mailblast`
+   - **Region**: Choose the same region you selected for the database.
+   - **Branch**: `main`
+   - **Runtime**: `Node`
+   - **Build Command**: `npm install`
+   - **Start Command**: `npm start`
+6. Scroll down and select the **Free** instance plan.
+7. Click the **Advanced** button to expand settings, then click **Add Environment Variable** to add the following variables:
 
-To keep the server awake and running continuously 24/7, you can set up a free uptime monitor that pings your server's health check endpoint every 5 minutes:
+| Key | Value | Notes |
+|---|---|---|
+| `DATABASE_URL` | *Paste your copied Internal Database URL* | Links the Web Service to your Postgres DB |
+| `SMTP_HOST` | `smtp.hostinger.com` | Hostinger SMTP server |
+| `SMTP_PORT` | `465` | SSL Port |
+| `SMTP_USER` | `hr@nxtstock.in` | Hostinger email |
+| `SMTP_PASS` | `YourHostingerPassword` | Hostinger email password |
+| `SMTP_FROM` | `HR <hr@nxtstock.in>` | Name and email shown to recipients |
+| `RATE_LIMIT_DELAY_MS` | `2000` | Delay between email sends |
 
-1. Copy your live Render website URL (e.g., `https://mailblast.onrender.com`).
+8. Click **Create Web Service**.
+9. Once the deployment log completes and shows **Live**, you can click the URL at the top of the dashboard to open your application!
+
+---
+
+## Step 4: Keep Server Active 24/7 with UptimeRobot
+
+Render's free web services automatically spin down (go to sleep) after 15 minutes of inactivity. To prevent this and keep your email scheduler running continuously in the background, set up a free monitor:
+
+1. Copy your live Render website URL (e.g., `https://mailblast-xxx.onrender.com`).
 2. Go to [uptimerobot.com](https://uptimerobot.com/) and create a free account.
-3. Go to the Dashboard and click **Add New Monitor**.
+3. In the Dashboard, click **Add New Monitor**.
 4. Configure the monitor details:
    - **Monitor Type**: `HTTP(s)`
    - **Friendly Name**: `MailBlast Keep-Alive`
-   - **URL (or IP)**: Add `/api/health` to your website URL (e.g., `https://mailblast.onrender.com/api/health`)
+   - **URL (or IP)**: Add `/api/health` to the end of your website URL (e.g., `https://mailblast-xxx.onrender.com/api/health`)
    - **Monitoring Interval**: `Every 5 minutes`
 5. Click **Create Monitor**.
 
-UptimeRobot will now make a lightweight request to your application's health endpoint every 5 minutes, preventing the container from sleeping. Your email sequences and IMAP reply scans will run continuously in the background!
+UptimeRobot will ping your server's health check endpoint every 5 minutes, preventing the container from sleeping, which keeps your outreach schedules active!
